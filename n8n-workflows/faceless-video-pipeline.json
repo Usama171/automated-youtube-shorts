@@ -1,0 +1,361 @@
+{
+  "name": "Faceless Video Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "topic",
+              "name": "topic",
+              "value": "Top 5 abandoned cities in the world",
+              "type": "string"
+            },
+            {
+              "id": "style",
+              "name": "style",
+              "value": "dramatic",
+              "type": "string"
+            },
+            {
+              "id": "durationSeconds",
+              "name": "durationSeconds",
+              "value": 45,
+              "type": "number"
+            },
+            {
+              "id": "platform",
+              "name": "platform",
+              "value": "youtube_shorts",
+              "type": "string"
+            },
+            {
+              "id": "privacyStatus",
+              "name": "privacyStatus",
+              "value": "private",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-topic",
+      "name": "Set Topic",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "topic",
+              "name": "topic",
+              "value": "={{ $json.topic }}",
+              "type": "string"
+            },
+            {
+              "id": "style",
+              "name": "style",
+              "value": "={{ $json.style }}",
+              "type": "string"
+            },
+            {
+              "id": "platform",
+              "name": "platform",
+              "value": "={{ $json.platform }}",
+              "type": "string"
+            },
+            {
+              "id": "privacyStatus",
+              "name": "privacyStatus",
+              "value": "={{ $json.privacyStatus }}",
+              "type": "string"
+            },
+            {
+              "id": "title",
+              "name": "title",
+              "value": "={{ $json.topic }}",
+              "type": "string"
+            },
+            {
+              "id": "description",
+              "name": "description",
+              "value": "={{ 'Generated in ' + $json.style + ' style.\\n\\n#shorts' }}",
+              "type": "string"
+            },
+            {
+              "id": "tags",
+              "name": "tags",
+              "value": "={{ ['ai', 'faceless', 'youtube', 'shorts', $json.topic] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "prepare-upload-metadata",
+      "name": "Prepare Upload Metadata",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [680, 120]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://faceless_backend:8080/api/script/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"topic\": \"{{ $json.topic }}\",\n  \"style\": \"{{ $json.style }}\",\n  \"durationSeconds\": {{ $json.durationSeconds }},\n  \"platform\": \"{{ $json.platform }}\"\n}",
+        "options": {}
+      },
+      "id": "http-script",
+      "name": "Generate Script",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://faceless_backend:8080/api/voice/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"script\": \"{{ $json.script }}\"\n}",
+        "options": {}
+      },
+      "id": "http-voice",
+      "name": "Generate Voice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 160]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://faceless_backend:8080/api/assets/search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"scenes\": {{ JSON.stringify($json.scenes) }}\n}",
+        "options": {}
+      },
+      "id": "http-assets",
+      "name": "Search Assets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://faceless_backend:8080/api/subtitles/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"scenes\": {{ JSON.stringify($json.scenes) }}\n}",
+        "options": {}
+      },
+      "id": "http-subtitles",
+      "name": "Generate Subtitles",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 440]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {}
+      },
+      "id": "merge-media-parts",
+      "name": "Merge Media Parts",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1140, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://faceless_backend:8080/api/render/video",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"assets\": {{ JSON.stringify($json.assets) }},\n  \"audioPath\": \"{{ $json.audioPath }}\",\n  \"subtitlePath\": \"{{ $json.subtitlePath }}\"\n}",
+        "options": {}
+      },
+      "id": "http-render",
+      "name": "Render Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1360, 300]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition",
+        "options": {}
+      },
+      "id": "merge-render-metadata",
+      "name": "Merge Render + Metadata",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1580, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://faceless_backend:8080/api/youtube/upload",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"videoPath\": \"{{ $json.videoPath }}\",\n  \"title\": \"{{ $json.title }}\",\n  \"description\": \"{{ $json.description }}\",\n  \"tags\": {{ JSON.stringify($json.tags) }},\n  \"privacyStatus\": \"{{ $json.privacyStatus }}\"\n}",
+        "options": {}
+      },
+      "id": "http-youtube-upload",
+      "name": "Upload to YouTube",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1800, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Topic": {
+      "main": [
+        [
+          {
+            "node": "Prepare Upload Metadata",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Generate Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Script": {
+      "main": [
+        [
+          {
+            "node": "Generate Voice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search Assets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Subtitles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Voice": {
+      "main": [
+        [
+          {
+            "node": "Merge Media Parts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Assets": {
+      "main": [
+        [
+          {
+            "node": "Merge Media Parts",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Generate Subtitles": {
+      "main": [
+        [
+          {
+            "node": "Merge Media Parts",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge Media Parts": {
+      "main": [
+        [
+          {
+            "node": "Render Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Video": {
+      "main": [
+        [
+          {
+            "node": "Merge Render + Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Upload Metadata": {
+      "main": [
+        [
+          {
+            "node": "Merge Render + Metadata",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Render + Metadata": {
+      "main": [
+        [
+          {
+            "node": "Upload to YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "versionId": "2"
+}
